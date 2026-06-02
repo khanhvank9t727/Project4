@@ -114,10 +114,20 @@ def login():
             "message": "Invalid email or password"
         }), 401
 
-    password_valid = bcrypt.checkpw(
-        password.encode("utf-8"),
-        user.HKKM_Password_Hash.encode("utf-8")
-    )
+    if not user.HKKM_Password_Hash:
+        return jsonify({
+            "message": "Please login with your Google account"
+        }), 401
+
+    try:
+        password_valid = bcrypt.checkpw(
+            password.encode("utf-8"),
+            user.HKKM_Password_Hash.encode("utf-8")
+        )
+    except ValueError:
+        return jsonify({
+            "message": "Invalid password format in database"
+        }), 500
 
     if not password_valid:
 

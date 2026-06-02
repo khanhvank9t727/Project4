@@ -192,31 +192,26 @@
         </div>
     </div>
 
+    <script src="../js/api_client.js"></script>
     <script>
-        // 1. Dữ liệu mẫu khởi tạo kèm thêm mảng danh sách sản phẩm (products) bên trong để xem chi tiết
-        const defaultOrders = [
-            { 
-                id: 1, code: "#G4-1024", customer: "Nguyễn Văn A", phone: "0912345678", total: 620000, status: "Chờ xử lý",
-                products: ["🤖 Robot Nhảy Múa Thông Minh (x1)"]
-            },
-            { 
-                id: 2, code: "#G4-1023", customer: "Trần Thị B", phone: "0988888888", total: 199000, status: "Đã giao",
-                products: ["🧸 Gấu Bông Teddy Đáng Yêu (x1)", "🧩 Khối Rubik 3x3 Sáng Tạo (x1)"]
-            }
-        ];
-
-        if (!localStorage.getItem('g4_orders')) {
-            localStorage.setItem('g4_orders', JSON.stringify(defaultOrders));
+        // Bảo vệ route
+        if (!localStorage.getItem('access_token')) {
+            window.location.href = '../user/login.html';
         }
 
+        let allOrders = [];
         let currentFilter = "Tất cả đơn";
 
-        function getOrders() {
-            return JSON.parse(localStorage.getItem('g4_orders'));
-        }
-
-        function saveToStorage(orders) {
-            localStorage.setItem('g4_orders', JSON.stringify(orders));
+        async function loadOrders() {
+            try {
+                const res = await apiClient.get('/admin/orders');
+                if (res.success) {
+                    allOrders = res.data;
+                    renderOrders();
+                }
+            } catch (err) {
+                console.error("Lỗi lấy danh sách đơn hàng:", err);
+            }
         }
 
         function getStatusBadgeClass(status) {
@@ -231,11 +226,10 @@
 
         // 2. READ & FILTER: Xuất dữ liệu ra bảng
         function renderOrders() {
-            const orders = getOrders();
             const tbody = document.getElementById('order-table-body');
             let html = '';
 
-            const filteredOrders = orders.filter(order => {
+            const filteredOrders = allOrders.filter(order => {
                 if (currentFilter === "Tất cả đơn") return true;
                 return order.status === currentFilter;
             });
@@ -243,7 +237,7 @@
             if (filteredOrders.length === 0) {
                 html = `<tr><td colspan="7" style="text-align:center; color:#999; padding:30px;">Không có đơn hàng nào thuộc danh mục này.</td></tr>`;
             } else {
-                filteredOrders.forEach(order => {
+                filteredOrders.forEach((order, index) => {
                     html += `
                         <tr>
                             <td><b>${order.code}</b></td>
@@ -261,8 +255,6 @@
                             </td>
                             <td>
                                 <button class="btn-view" onclick="openDetailModal(${order.id})">Xem</button>
-                                <button class="btn-edit" onclick="openEditModal(${order.id})">Sửa</button>
-                                <button class="btn-delete" onclick="deleteOrder(${order.id})">Xóa</button>
                             </td>
                         </tr>
                     `;
@@ -280,14 +272,14 @@
 
         // 3. XEM CHI TIẾT (OPEN DETAIL MODAL)
         function openDetailModal(id) {
-            const orders = getOrders();
-            const order = orders.find(o => o.id === id);
+            const order = allOrders.find(o => o.id === id);
             
             if(order) {
                 document.getElementById('dt-code').innerText = order.code;
                 document.getElementById('dt-customer').innerText = order.customer;
                 document.getElementById('dt-phone').innerText = order.phone;
                 document.getElementById('dt-status').innerText = order.status;
+                document.getElementById('dt-date').innerText = order.date;
                 document.getElementById('dt-total').innerText = Number(order.total).toLocaleString('vi-VN') + " đ";
                 
                 // Đổ danh sách sản phẩm mua vào hóa đơn chi tiết
@@ -310,66 +302,21 @@
         }
 
         // 4. UPDATE TRẠNG THÁI NHANH
-        function updateStatus(id, newStatus) {
-            let orders = getOrders();
-            orders = orders.map(o => {
-                if (o.id === id) o.status = newStatus;
-                return o;
-            });
-            saveToStorage(orders);
-            renderOrders();
-        }
-
-        // 5. EDIT FORM MODAL
-        function openEditModal(id) {
-            const orders = getOrders();
-            const order = orders.find(o => o.id === id);
-            if (order) {
-                document.getElementById('edit-order-id').value = order.id;
-                document.getElementById('edit-order-code').value = order.code;
-                document.getElementById('edit-order-customer').value = order.customer;
-                document.getElementById('edit-order-phone').value = order.phone;
-                document.getElementById('edit-order-total').value = order.total;
-                document.getElementById('order-modal').style.display = 'flex';
-            }
-        }
-
-        function closeModal() {
-            document.getElementById('order-modal').style.display = 'none';
-        }
-
-        function saveOrder(e) {
-            e.preventDefault();
-            const id = parseInt(document.getElementById('edit-order-id').value);
-            const customer = document.getElementById('edit-order-customer').value;
-            const phone = document.getElementById('edit-order-phone').value;
-            const total = parseFloat(document.getElementById('edit-order-total').value);
-
-            let orders = getOrders();
-            orders = orders.map(o => {
-                if (o.id === id) {
-                    return { ...o, customer, phone, total };
+        async function updateStatus(id, newStatus) {
+            try {
+                const res = await apiClient.put(`/admin/orders/${id}/status`, { status: newStatus });
+                if (res.success) {
+                    loadOrders();
+                } else {
+                    alert("Có lỗi xảy ra: " + res.message);
                 }
-                return o;
-            });
-
-            saveToStorage(orders);
-            renderOrders();
-            closeModal();
-        }
-
-        // 6. DELETE ORDER
-        function deleteOrder(id) {
-            if (confirm("Bạn có chắc chắn muốn xóa vĩnh viễn đơn hàng này không?")) {
-                let orders = getOrders();
-                orders = orders.filter(o => o.id !== id);
-                saveToStorage(orders);
-                renderOrders();
+            } catch (err) {
+                alert("Lỗi khi cập nhật trạng thái đơn hàng");
             }
         }
 
         window.onload = function() {
-            renderOrders();
+            loadOrders();
         };
     </script>
 </body>

@@ -81,36 +81,87 @@
                             <th>Thao Tác</th>
                         </tr>
                     </thead>
-                    <tbody>
-                        <tr>
-                            <td><b>#U001</b></td>
-                            <td>admin_g4</td>
-                            <td>admin@g4toystore.com</td>
-                            <td><span class="role-badge admin">Quản trị viên</span></td>
-                            <td>01/01/2026</td>
-                            <td><button class="btn-lock" style="opacity:0.5; cursor:not-allowed;" disabled>Không thể khóa</button></td>
-                        </tr>
-                        <tr>
-                            <td><b>#U002</b></td>
-                            <td>nguyen_van_a</td>
-                            <td>vana@gmail.com</td>
-                            <td><span class="role-badge customer">Khách hàng</span></td>
-                            <td>12/03/2026</td>
-                            <td><button class="btn-lock" onclick="confirm('Bạn có chắc chắn muốn khóa tài khoản này?')">Khóa tài khoản</button></td>
-                        </tr>
-                        <tr>
-                            <td><b>#U003</b></td>
-                            <td>tranthib</td>
-                            <td>b_tran@gmail.com</td>
-                            <td><span class="role-badge customer">Khách hàng</span></td>
-                            <td>18/05/2026</td>
-                            <td><button class="btn-lock" onclick="confirm('Bạn có chắc chắn muốn khóa tài khoản này?')">Khóa tài khoản</button></td>
-                        </tr>
+                    <tbody id="user-table-body">
                     </tbody>
                 </table>
             </div>
         </main>
     </div>
 
+    <script src="../js/api_client.js"></script>
+    <script>
+        // Bảo vệ route
+        if (!localStorage.getItem('access_token')) {
+            window.location.href = '../user/login.html';
+        }
+
+        async function loadUsers() {
+            try {
+                const res = await apiClient.get('/admin/users');
+                if (res.success) {
+                    renderUsers(res.data);
+                }
+            } catch (error) {
+                console.error("Lỗi khi tải người dùng:", error);
+            }
+        }
+
+        function renderUsers(users) {
+            const tbody = document.getElementById('user-table-body');
+            let html = '';
+
+            if (!users || users.length === 0) {
+                html = `<tr><td colspan="6" style="text-align:center; color:#999; padding:30px;">Chưa có người dùng nào.</td></tr>`;
+            } else {
+                users.forEach(u => {
+                    let roleBadge = '';
+                    if (u.role === 'ADMIN') roleBadge = '<span class="role-badge admin">Quản trị viên</span>';
+                    else if (u.role === 'LOCKED') roleBadge = '<span class="role-badge" style="background-color: #fdedec; color: var(--danger);">Bị khóa</span>';
+                    else roleBadge = '<span class="role-badge customer">Khách hàng</span>';
+
+                    let lockBtn = '';
+                    if (u.role === 'ADMIN') {
+                        lockBtn = `<button class="btn-lock" style="opacity:0.5; cursor:not-allowed;" disabled>Không thể khóa</button>`;
+                    } else if (u.role === 'LOCKED') {
+                        lockBtn = `<button class="btn-lock" style="opacity:0.5; cursor:not-allowed;" disabled>Đã khóa</button>`;
+                    } else {
+                        lockBtn = `<button class="btn-lock" onclick="lockUser(${u.raw_id})">Khóa tài khoản</button>`;
+                    }
+
+                    html += `
+                        <tr>
+                            <td><b>${u.id}</b></td>
+                            <td>${u.name}</td>
+                            <td>${u.email}</td>
+                            <td>${roleBadge}</td>
+                            <td>${u.date}</td>
+                            <td>${lockBtn}</td>
+                        </tr>
+                    `;
+                });
+            }
+            tbody.innerHTML = html;
+        }
+
+        async function lockUser(id) {
+            if (confirm("Bạn có chắc chắn muốn khóa tài khoản này? Người dùng sẽ không thể đăng nhập được nữa.")) {
+                try {
+                    const res = await apiClient.put(`/admin/users/${id}/lock`, {});
+                    if (res.success) {
+                        alert("Đã khóa tài khoản thành công!");
+                        loadUsers();
+                    } else {
+                        alert("Lỗi: " + res.message);
+                    }
+                } catch (err) {
+                    alert("Có lỗi xảy ra khi gọi API khóa tài khoản");
+                }
+            }
+        }
+
+        window.onload = function() {
+            loadUsers();
+        };
+    </script>
 </body>
 </html>

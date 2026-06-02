@@ -156,44 +156,41 @@
         </div>
     </div>
 
+    <script src="../js/api_client.js"></script>
     <script>
-        // 1. Định nghĩa mảng dữ liệu gốc ban đầu đúng như thiết kế mẫu của bạn
-        const defaultData = [
-            { id: 1, img: "🏎️", name: "Xe Đua Địa Hình Cân Bằng", category: "Playground 2026", price: 450000, stock: 12 },
-            { id: 2, img: "🤖", name: "Robot Nhảy Múa Thông Minh", category: "Playground 2026", price: 620000, stock: 5 },
-            { id: 3, img: "🏰", name: "Lego Lâu Đài Cổ Tích 500 Chi Tiết", category: "Thùng Gạch Sáng Tạo", price: 890000, stock: 24 }
-        ];
-
-        // Nếu chưa từng có bản lưu nào trong trình duyệt, tiến hành nạp mảng dữ liệu gốc này vào
-        if (!localStorage.getItem('g4_products')) {
-            localStorage.setItem('g4_products', JSON.stringify(defaultData));
+        // Bảo vệ route
+        if (!localStorage.getItem('access_token')) {
+            window.location.href = '../user/login.html';
         }
 
-        // Lấy danh sách sản phẩm hiện thời
-        function getStorageProducts() {
-            return JSON.parse(localStorage.getItem('g4_products'));
-        }
+        let currentProducts = [];
 
-        // Cập nhật mảng sản phẩm vào bộ nhớ trình duyệt
-        function setStorageProducts(data) {
-            localStorage.setItem('g4_products', JSON.stringify(data));
+        async function loadProducts() {
+            try {
+                const res = await apiClient.get('/products');
+                if (res.success) {
+                    currentProducts = res.data;
+                    renderProducts(currentProducts);
+                }
+            } catch (error) {
+                console.error("Lỗi khi tải sản phẩm:", error);
+            }
         }
 
         // 2. READ: Render danh sách sản phẩm ra cấu trúc Table
-        function renderProducts(customList = null) {
-            const list = customList ? customList : getStorageProducts();
+        function renderProducts(list) {
             const tbody = document.getElementById('product-table-body');
             let html = '';
 
-            if (list.length === 0) {
+            if (!list || list.length === 0) {
                 html = `<tr><td colspan="6" style="text-align:center; color:#999; padding:30px;">Không có sản phẩm nào phù hợp.</td></tr>`;
             } else {
                 list.forEach(p => {
                     html += `
                         <tr>
-                            <td class="product-img-mini">${p.img}</td>
+                            <td class="product-img-mini">🎁</td>
                             <td><b>${p.name}</b></td>
-                            <td>${p.category}</td>
+                            <td>ID DM: ${p.category_id || 'Trống'}</td>
                             <td>${Number(p.price).toLocaleString('vi-VN')} đ</td>
                             <td>${p.stock} chiếc</td>
                             <td>
@@ -217,14 +214,13 @@
 
         function openEditModal(id) {
             document.getElementById('modal-title').innerText = "📝 Chỉnh Sửa Sản Phẩm";
-            const products = getStorageProducts();
-            const currentItem = products.find(p => p.id === id);
+            const currentItem = currentProducts.find(p => p.id === id);
 
             if (currentItem) {
                 document.getElementById('prod-id').value = currentItem.id;
-                document.getElementById('prod-img').value = currentItem.img;
+                document.getElementById('prod-img').value = "🎁";
                 document.getElementById('prod-name').value = currentItem.name;
-                document.getElementById('prod-category').value = currentItem.category;
+                document.getElementById('prod-category').value = currentItem.category_id || 1;
                 document.getElementById('prod-price').value = currentItem.price;
                 document.getElementById('prod-stock').value = currentItem.stock;
                 document.getElementById('product-modal').style.display = 'flex';
@@ -236,67 +232,58 @@
         }
 
         // 4. CREATE & UPDATE: Lưu dữ liệu sản phẩm (Xử lý khi submit Form)
-        function saveProduct(e) {
+        async function saveProduct(e) {
             e.preventDefault();
 
             const id = document.getElementById('prod-id').value;
-            const img = document.getElementById('prod-img').value;
             const name = document.getElementById('prod-name').value;
-            const category = document.getElementById('prod-category').value;
+            const category_id = document.getElementById('prod-category').value;
             const price = parseFloat(document.getElementById('prod-price').value);
             const stock = parseInt(document.getElementById('prod-stock').value);
 
-            let products = getStorageProducts();
+            const dataPayload = { name, description: "", price, stock, category_id: parseInt(category_id) || 1 };
 
-            if (id === '') {
-                // Thao tác Thêm mới (Create)
-                const newProduct = {
-                    id: Date.now(), // Sinh mã ID ngẫu nhiên bằng timestamp hệ thống
-                    img, name, category, price, stock
-                };
-                products.push(newProduct);
-            } else {
-                // Thao tác Cập nhật (Update)
-                products = products.map(p => {
-                    if (p.id === parseInt(id)) {
-                        return { ...p, img, name, category, price, stock };
-                    }
-                    return p;
-                });
+            try {
+                if (id === '') {
+                    // Create
+                    await apiClient.post('/admin/products', dataPayload);
+                } else {
+                    // Update
+                    await apiClient.put(`/admin/products/${id}`, dataPayload);
+                }
+                closeModal();
+                document.getElementById('search-input').value = '';
+                loadProducts(); // Tải lại danh sách
+            } catch (err) {
+                alert("Có lỗi xảy ra khi lưu sản phẩm");
+                console.error(err);
             }
-
-            setStorageProducts(products);
-            renderProducts();
-            closeModal();
-            document.getElementById('search-input').value = ''; // Reset thanh tìm kiếm về trống
         }
 
         // 5. DELETE: Xóa bỏ một sản phẩm đồ chơi
-        function deleteProduct(id) {
+        async function deleteProduct(id) {
             if (confirm("Bạn có thực sự chắc chắn muốn xóa sản phẩm đồ chơi này không?")) {
-                let products = getStorageProducts();
-                products = products.filter(p => p.id !== id);
-                setStorageProducts(products);
-                renderProducts();
+                try {
+                    await apiClient.delete(`/admin/products/${id}`);
+                    loadProducts(); // Tải lại
+                } catch (err) {
+                    alert("Lỗi khi xóa sản phẩm");
+                }
             }
         }
 
-        // 6. SEARCH: Xử lý tìm kiếm sản phẩm theo Tên hoặc Danh mục
+        // 6. SEARCH: Xử lý tìm kiếm sản phẩm theo Tên
         function searchProducts() {
             const keyword = document.getElementById('search-input').value.toLowerCase().trim();
-            const products = getStorageProducts();
-            
-            const filtered = products.filter(p => 
-                p.name.toLowerCase().includes(keyword) || 
-                p.category.toLowerCase().includes(keyword)
+            const filtered = currentProducts.filter(p => 
+                p.name.toLowerCase().includes(keyword)
             );
-            
             renderProducts(filtered);
         }
 
         // Chạy kết xuất dữ liệu ngay khi tải xong trang web
         window.onload = function() {
-            renderProducts();
+            loadProducts();
         };
     </script>
 </body>
