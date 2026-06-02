@@ -248,10 +248,12 @@ def google_login():
 
         }), 200
 
-    except Exception:
+    except Exception as e:
+        current_app.logger.exception("Google token verification failed")
 
         return jsonify({
-            "message": "Invalid Google token"
+            "message": "Invalid Google token",
+            "error": str(e)
         }), 401
 
 @auth_routes.route(
