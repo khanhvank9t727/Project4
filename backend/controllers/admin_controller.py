@@ -9,13 +9,20 @@ def get_dashboard_stats():
     total_orders = G4Order.query.count()
     total_revenue = db.session.query(db.func.sum(G4Order.HKKM_Total_Amount)).filter(G4Order.HKKM_Status != 'Cancelled').scalar() or 0
     total_users = G4User.query.filter_by(HKKM_Role="Customer").count()
+<<<<<<< HEAD
     total_products = G4Product.query.count()
+=======
+>>>>>>> a91f10cd2955a4a22263189119fb2b4014d3e6ff
     
     return success_response("Stats fetched successfully", {
         "total_orders": total_orders,
         "total_revenue": total_revenue,
+<<<<<<< HEAD
         "total_users": total_users,
         "total_products": total_products
+=======
+        "total_users": total_users
+>>>>>>> a91f10cd2955a4a22263189119fb2b4014d3e6ff
     })
 
 def create_product():
@@ -79,6 +86,7 @@ def update_order_status(order_id):
     order.HKKM_Status = new_status
     db.session.commit()
     return success_response("Order status updated successfully")
+<<<<<<< HEAD
 
 def get_all_orders():
     orders = G4Order.query.order_by(G4Order.HKKM_Created_At.desc()).all()
@@ -126,3 +134,5 @@ def lock_user(user_id):
     user.HKKM_Role = "LOCKED"
     db.session.commit()
     return success_response("User locked successfully")
+=======
+>>>>>>> a91f10cd2955a4a22263189119fb2b4014d3e6ff

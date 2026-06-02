@@ -17,8 +17,24 @@ db.init_app(app)
 
 def seed_database():
     with app.app_context():
+<<<<<<< HEAD
         print("Dropping all tables...")
         db.drop_all()
+=======
+        # 1. Tắt tất cả ràng buộc khóa ngoại trên toàn bộ Database
+        print("Disabling foreign key constraints...")
+        db.session.execute(db.text("EXEC sp_MSforeachtable @command1 = 'ALTER TABLE ? NOCHECK CONSTRAINT ALL'"))
+        db.session.commit()
+        
+        print("Dropping all tables...")
+        db.drop_all()
+        
+        # 2. Bật lại ràng buộc khóa ngoại
+        print("Re-enabling foreign key constraints...")
+        db.session.execute(db.text("EXEC sp_MSforeachtable @command1 = 'ALTER TABLE ? CHECK CONSTRAINT ALL'"))
+        db.session.commit()
+        
+>>>>>>> a91f10cd2955a4a22263189119fb2b4014d3e6ff
         print("Creating all tables...")
         db.create_all()
 
@@ -34,9 +50,15 @@ def seed_database():
         db.session.add(admin_user)
 
         print("Seeding Categories...")
+<<<<<<< HEAD
         cat1 = G4Category(HKKM_Name="Action Figures")
         cat2 = G4Category(HKKM_Name="Educational")
         cat3 = G4Category(HKKM_Name="Plush Toys")
+=======
+        cat1 = G4Category(HKKM_Name="Action Figures", HKKM_Description="Action figures for kids")
+        cat2 = G4Category(HKKM_Name="Educational", HKKM_Description="Learn and play toys")
+        cat3 = G4Category(HKKM_Name="Plush Toys", HKKM_Description="Soft and cuddly")
+>>>>>>> a91f10cd2955a4a22263189119fb2b4014d3e6ff
         db.session.add_all([cat1, cat2, cat3])
         db.session.commit() # Commit to get Category IDs
 

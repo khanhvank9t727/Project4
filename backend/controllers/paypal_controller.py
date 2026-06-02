@@ -76,7 +76,11 @@ def capture_order(user_id):
         new_order = G4Order(
             HKKM_User_Id=user_id,
             HKKM_Total_Amount=total_vnd,
+<<<<<<< HEAD
             HKKM_Status="Chờ xử lý",
+=======
+            HKKM_Status="Processing",
+>>>>>>> a91f10cd2955a4a22263189119fb2b4014d3e6ff
             HKKM_Payment_Method="PayPal",
             HKKM_Paypal_Order_Id=paypal_order_id,
             HKKM_Shipping_Address=shipping_address
@@ -96,7 +100,11 @@ def capture_order(user_id):
         
         return success_response("Payment captured and order created successfully", {
             "order_id": new_order.HKKM_Id,
+<<<<<<< HEAD
             "status": "Chờ xử lý"
+=======
+            "status": "Processing"
+>>>>>>> a91f10cd2955a4a22263189119fb2b4014d3e6ff
         })
     except Exception as e:
         db.session.rollback()
